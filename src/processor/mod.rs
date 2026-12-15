@@ -87,7 +87,6 @@ enum EliminatorMode {
 /// Literal eliminator
 #[derive(Clone, Debug)]
 pub struct Eliminator {
-    enable: bool,
     mode: EliminatorMode,
     clause_queue: Vec<ClauseId>,
     var_queue: VarOccHeap,
@@ -129,7 +128,6 @@ mod tests {
             ..
         } = s;
         let mut elim = Eliminator::instantiate(&state.config, &state.cnf);
-        assert!(elim.enable);
         elim.simplify(asg, cdb, state, false).expect("");
         assert!(!asg.var_iter().skip(1).all(|v| v.is(FlagVar::ELIMINATED)));
         assert!(0 < asg.num_eliminated_vars);

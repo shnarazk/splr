@@ -19,7 +19,6 @@ use {
 impl Default for Eliminator {
     fn default() -> Eliminator {
         Eliminator {
-            enable: cfg!(feature = "clause_elimination"),
             mode: EliminatorMode::Dormant,
             var_queue: VarOccHeap::new(0, 0),
             clause_queue: Vec::new(),
@@ -189,7 +188,6 @@ impl Instantiate for Eliminator {
     fn instantiate(config: &Config, cnf: &CNFDescription) -> Eliminator {
         let nv = cnf.num_of_variables;
         Eliminator {
-            enable: config.enable_eliminator,
             var_queue: VarOccHeap::new(nv, 0),
             eliminate_var_occurrence_limit: config.elm_var_occ,
             eliminate_grow_limit: config.elm_grw_lim,
@@ -211,12 +209,9 @@ impl Instantiate for Eliminator {
 
 impl EliminateIF for Eliminator {
     fn is_running(&self) -> bool {
-        self.enable && self.mode == EliminatorMode::Running
+        self.mode == EliminatorMode::Running
     }
     fn prepare(&mut self, asg: &mut impl AssignIF, cdb: &mut impl ClauseDBIF, force: bool) {
-        if !self.enable {
-            return;
-        }
         // debug_assert!(self.enable);
         debug_assert_eq!(self.mode, EliminatorMode::Dormant);
         self.mode = EliminatorMode::Running;
@@ -260,17 +255,12 @@ impl EliminateIF for Eliminator {
     ) -> MaybeInconsistent {
         debug_assert_eq!(asg.decision_level(), 0);
 
-        if self.enable {
-            if !force_run && self.mode == EliminatorMode::Dormant {
-                self.prepare(asg, cdb, true);
-            }
-            self.eliminate_grow_limit = state.derefer(state::property::Tusize::IntervalScale) / 2;
-            self.subsume_literal_limit = state.config.elm_cls_lim;
-            self.eliminate(asg, cdb, state)?;
-        } else {
-            asg.propagate_sandbox(cdb)
-                .map_err(SolverError::RootLevelConflict)?;
+        if !force_run && self.mode == EliminatorMode::Dormant {
+            self.prepare(asg, cdb, true);
         }
+        self.eliminate_grow_limit = state.derefer(state::property::Tusize::IntervalScale) / 2;
+        self.subsume_literal_limit = state.config.elm_cls_lim;
+        self.eliminate(asg, cdb, state)?;
         if self.mode != EliminatorMode::Dormant {
             self.stop(asg, cdb);
         }
