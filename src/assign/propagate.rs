@@ -477,18 +477,18 @@ impl PropagateIF for AssignStack {
                     //## Search an un-falsified literal
                     //
                     // Gathering good literals at the beginning of lits.
-                    let start = c.search_from;
+                    let start: usize = c.search_from as usize;
                     for (k, lk) in c
                         .iter()
                         .enumerate()
-                        .skip(start as usize)
-                        .chain(c.iter().enumerate().skip(2).take(start as usize - 2))
+                        .skip(start)
+                        .chain(c.iter().enumerate().skip(2).take(start - 2))
                     {
                         if lit_assign!(self, *lk) != Some(false) {
                             let new_watch = !*lk;
                             cdb.detach_watch_cache(propagating, &mut source);
                             cdb.transform_by_updating_watch(cid, false_watch_pos, k, true);
-                            cdb[cid].search_from = (k + 1) as u16;
+                            cdb[cid].search_from = (k as u16).checked_add(1).unwrap_or_default();
                             debug_assert_ne!(self.assigned(new_watch), Some(true));
                             continue 'next_clause;
                         }
@@ -628,18 +628,18 @@ impl PropagateIF for AssignStack {
                     }
                     let c = &cdb[cid];
                     debug_assert!(lit0 == false_lit || lit1 == false_lit);
-                    let start = c.search_from;
+                    let start: usize = c.search_from as usize;
                     for (k, lk) in c
                         .iter()
                         .enumerate()
-                        .skip(start as usize)
-                        .chain(c.iter().enumerate().skip(2).take(start as usize - 2))
+                        .skip(start)
+                        .chain(c.iter().enumerate().skip(2).take(start - 2))
                     {
                         if lit_assign!(self, *lk) != Some(false) {
                             let new_watch = !*lk;
                             cdb.detach_watch_cache(propagating, &mut source);
                             cdb.transform_by_updating_watch(cid, false_watch_pos, k, true);
-                            cdb[cid].search_from = (k as u16).saturating_add(1);
+                            cdb[cid].search_from = (k as u16).checked_add(1).unwrap_or_default();
                             debug_assert!(
                                 self.assigned(!new_watch) == Some(true)
                                     || self.assigned(!new_watch).is_none()
