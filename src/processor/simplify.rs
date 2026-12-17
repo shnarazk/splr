@@ -19,7 +19,6 @@ use {
 impl Default for Eliminator {
     fn default() -> Eliminator {
         Eliminator {
-            enable: cfg!(feature = "clause_elimination"),
             mode: EliminatorMode::Dormant,
             var_queue: VarOccHeap::new(0, 0),
             clause_queue: Vec::new(),
@@ -189,7 +188,6 @@ impl Instantiate for Eliminator {
     fn instantiate(config: &Config, cnf: &CNFDescription) -> Eliminator {
         let nv = cnf.num_of_variables;
         Eliminator {
-            enable: config.enable_eliminator,
             var_queue: VarOccHeap::new(nv, 0),
             eliminate_var_occurrence_limit: config.elm_var_occ,
             eliminate_grow_limit: config.elm_grw_lim,
@@ -199,7 +197,9 @@ impl Instantiate for Eliminator {
         }
     }
     fn handle(&mut self, e: SolverEvent) {
-        if let SolverEvent::NewVar = e {
+        if cfg!(feature = "clause_elimination")
+            && let SolverEvent::NewVar = e
+        {
             let len = self.var_queue.heap.len();
             self.var.push(LitOccurs::default());
             self.var_queue.heap.push(len as u32);
@@ -211,13 +211,12 @@ impl Instantiate for Eliminator {
 
 impl EliminateIF for Eliminator {
     fn is_running(&self) -> bool {
-        self.enable && self.mode == EliminatorMode::Running
+        cfg!(feature = "clause_elimination") && self.mode == EliminatorMode::Running
     }
     fn prepare(&mut self, asg: &mut impl AssignIF, cdb: &mut impl ClauseDBIF, force: bool) {
-        if !self.enable {
+        if !cfg!(feature = "clause_elimination") {
             return;
         }
-        // debug_assert!(self.enable);
         debug_assert_eq!(self.mode, EliminatorMode::Dormant);
         self.mode = EliminatorMode::Running;
         for w in &mut self[1..] {
@@ -242,6 +241,9 @@ impl EliminateIF for Eliminator {
         debug_assert_eq!(self.mode, EliminatorMode::Running);
     }
     fn enqueue_var(&mut self, asg: &mut impl AssignIF, vi: VarId, upward: bool) {
+        if !cfg!(feature = "clause_elimination") {
+            return;
+        }
         if self.mode != EliminatorMode::Running {
             return;
         }
@@ -258,19 +260,17 @@ impl EliminateIF for Eliminator {
         state: &mut State,
         force_run: bool,
     ) -> MaybeInconsistent {
+        if !cfg!(feature = "clause_elimination") {
+            return Ok(());
+        }
         debug_assert_eq!(asg.decision_level(), 0);
 
-        if self.enable {
-            if !force_run && self.mode == EliminatorMode::Dormant {
-                self.prepare(asg, cdb, true);
-            }
-            self.eliminate_grow_limit = state.derefer(state::property::Tusize::IntervalScale) / 2;
-            self.subsume_literal_limit = state.config.elm_cls_lim;
-            self.eliminate(asg, cdb, state)?;
-        } else {
-            asg.propagate_sandbox(cdb)
-                .map_err(SolverError::RootLevelConflict)?;
+        if !force_run && self.mode == EliminatorMode::Dormant {
+            self.prepare(asg, cdb, true);
         }
+        self.eliminate_grow_limit = state.derefer(state::property::Tusize::IntervalScale) / 2;
+        self.subsume_literal_limit = state.config.elm_cls_lim;
+        self.eliminate(asg, cdb, state)?;
         if self.mode != EliminatorMode::Dormant {
             self.stop(asg, cdb);
         }
@@ -287,12 +287,11 @@ impl EliminateIF for Eliminator {
         self.var_queue.heap[1..].iter()
     }
     fn stats(&self, vi: VarId) -> Option<(usize, usize)> {
-        let w = &self[vi];
-        if w.aborted {
-            None
-        } else {
-            Some((w.pos_occurs.len(), w.neg_occurs.len()))
+        if !cfg!(feature = "clause_elimination") {
+            return None;
         }
+        let w = &self[vi];
+        (self.is_running() && !w.aborted).then_some((w.pos_occurs.len(), w.neg_occurs.len()))
     }
     fn eliminated_lits(&mut self) -> &mut Vec<Lit> {
         &mut self.elim_lits

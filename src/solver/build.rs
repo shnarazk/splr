@@ -246,6 +246,15 @@ impl SatSolverIF for Solver {
 }
 
 impl Solver {
+    /// Report a root-level conflict found while loading a CNF.
+    ///
+    /// No `Solver` is returned on this path, so nothing else can call
+    /// `save_certification`. `close` writes the final empty clause and
+    /// flushes the proof, which must happen before the process exits.
+    fn root_conflict(&mut self) -> SolverError {
+        self.cdb.certificate_save();
+        SolverError::EmptyClause
+    }
     // renamed from clause_new
     fn add_unchecked_clause(&mut self, lits: &mut Vec<Lit>) -> RefClause {
         let Solver { asg, cdb, .. } = self;
@@ -306,17 +315,17 @@ impl Solver {
                     }
                     if v.is_empty() {
                         if ends_zero {
-                            return Err(SolverError::EmptyClause);
+                            return Err(self.root_conflict());
                         }
                         continue;
                     } else if self.add_unchecked_clause(&mut v) == RefClause::EmptyClause {
-                        return Err(SolverError::EmptyClause);
+                        return Err(self.root_conflict());
                     }
                 }
                 Err(e) => panic!("{}", e),
             }
         }
-        debug_assert_eq!(self.asg.num_vars, self.state.target.num_of_variables);
+        debug_assert_eq!(self.asg.num_vars, self.state.cnf.num_of_variables);
         // s.state[Stat::NumBin] = s.cdb.iter().skip(1).filter(|c| c.len() == 2).count();
         Ok(self)
     }
@@ -342,10 +351,10 @@ impl Solver {
                 return Err(SolverError::EmptyClause);
             }
             if self.add_unchecked_clause(&mut lits) == RefClause::EmptyClause {
-                return Err(SolverError::EmptyClause);
+                return Err(self.root_conflict());
             }
         }
-        debug_assert_eq!(self.asg.num_vars, self.state.target.num_of_variables);
+        debug_assert_eq!(self.asg.num_vars, self.state.cnf.num_of_variables);
         // s.state[Stat::NumBin] = s.cdb.iter().skip(1).filter(|c| c.len() == 2).count();
         Ok(self)
     }
@@ -379,5 +388,57 @@ mod tests {
             s.solve(),
             Ok(Certificate::SAT(vec![1, 2, 3, 4, 5, -6, 7, 8, -9]))
         );
+    }
+
+    #[cfg(not(feature = "no_IO"))]
+    mod root_conflict_certification {
+        use crate::{config::Config, solver::*, types::*};
+        use std::{fs, path::PathBuf};
+
+        /// A certifying config writing to a fresh directory; returns it with the proof path.
+        fn certified_config(name: &str) -> (Config, PathBuf) {
+            let dir = std::env::temp_dir().join(format!("splr_cert_{}_{name}", std::process::id()));
+            fs::create_dir_all(&dir).expect("create test dir");
+            let mut config = Config::default();
+            config.use_certification = true;
+            config.io_odir = dir.clone();
+            config.io_pfile = PathBuf::from("proof.drat");
+            let proof = dir.join("proof.drat");
+            (config, proof)
+        }
+
+        /// Build `cnf` from a file; return whether it reported a root conflict and the proof text.
+        fn build_cnf(name: &str, cnf: &str) -> (bool, String) {
+            let (mut config, proof) = certified_config(name);
+            let cnf_path = proof.with_file_name("input.cnf");
+            fs::write(&cnf_path, cnf).expect("write cnf");
+            config.cnf_file = cnf_path;
+            let conflict = matches!(Solver::build(&config), Err(SolverError::EmptyClause));
+            (conflict, fs::read_to_string(&proof).expect("read proof"))
+        }
+
+        #[test]
+        fn falsified_unit_clause_writes_empty_clause() {
+            // `-1` is already false when its clause is read, so the clause is empty.
+            let (conflict, proof) = build_cnf("unit", "p cnf 1 2\n1 0\n-1 0\n");
+            assert!(conflict, "build should report a root-level conflict");
+            assert_eq!(proof, "1 0\n0\n");
+        }
+
+        #[test]
+        fn empty_input_clause_writes_empty_clause() {
+            let (conflict, proof) = build_cnf("empty", "p cnf 1 1\n0\n");
+            assert!(conflict, "build should report an empty clause");
+            assert_eq!(proof, "0\n");
+        }
+
+        #[test]
+        fn vector_loader_writes_empty_clause() {
+            let (config, proof) = certified_config("vec");
+            let clauses: Vec<Vec<i32>> = vec![vec![1], vec![-1]];
+            let res = Solver::try_from((config, clauses.as_slice()));
+            assert!(matches!(res, Err(Err(SolverError::EmptyClause))));
+            assert_eq!(fs::read_to_string(&proof).expect("read proof"), "1 0\n0\n");
+        }
     }
 }

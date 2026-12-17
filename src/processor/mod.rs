@@ -17,7 +17,7 @@
 //!  } = s;
 //!  let mut elim = Eliminator::instantiate(&state.config, &state.cnf);
 //!  elim.simplify(asg, cdb, state, false).expect("panic");
-//!  assert!(!state.config.enable_eliminator || 0 < asg.num_eliminated_vars);
+//!  assert!(0 < asg.num_eliminated_vars);
 //!```
 
 mod eliminate;
@@ -87,7 +87,6 @@ enum EliminatorMode {
 /// Literal eliminator
 #[derive(Clone, Debug)]
 pub struct Eliminator {
-    enable: bool,
     mode: EliminatorMode,
     clause_queue: Vec<ClauseId>,
     var_queue: VarOccHeap,
@@ -107,6 +106,7 @@ pub struct Eliminator {
     pub num_subsumed: usize,
 }
 
+#[cfg(feature = "clause_elimination")]
 #[cfg(not(feature = "no_IO"))]
 #[cfg(test)]
 mod tests {
@@ -117,9 +117,6 @@ mod tests {
     #[test]
     fn check_elimination() {
         let mut config = Config::default();
-        if !config.enable_eliminator {
-            return;
-        }
         config.quiet_mode = true;
         let mut s = Solver::try_from(Path::new("cnfs/sample.cnf")).expect("failed to load");
         let Solver {
@@ -129,7 +126,6 @@ mod tests {
             ..
         } = s;
         let mut elim = Eliminator::instantiate(&state.config, &state.cnf);
-        assert!(elim.enable);
         elim.simplify(asg, cdb, state, false).expect("");
         assert!(!asg.var_iter().skip(1).all(|v| v.is(FlagVar::ELIMINATED)));
         assert!(0 < asg.num_eliminated_vars);

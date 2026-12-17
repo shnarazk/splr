@@ -321,6 +321,7 @@ fn make_eliminated_clause(
     println!("# make_eliminated_clause: eliminate({}) clause {}", vi, c);
 }
 
+#[cfg(feature = "clause_elimination")]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -344,6 +345,7 @@ mod tests {
         }
     }
     #[cfg(not(feature = "no_IO"))]
+    #[cfg(feature = "clause_elimination")]
     #[test]
     fn test_eliminate_var() {
         let Solver {
@@ -352,9 +354,6 @@ mod tests {
             ref mut state,
             ..
         } = Solver::try_from(Path::new("cnfs/uf8.cnf")).expect("failed to load");
-        if !state.config.enable_eliminator {
-            return;
-        }
         let mut timedout = 10_000;
         let vi = 4;
 

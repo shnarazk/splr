@@ -1,3 +1,9 @@
+## 0.20.0, 202X-XX-XX
+
+- Remove feature `platform_wasm`
+- Save certificate even if a given CNF has a trivial conflict
+- Eliminator is now enabled only through the `clause_elimination` feature
+
 ## 0.19.0, 2026-08-22
 
 - Adopt two decision literal select heuristics:
