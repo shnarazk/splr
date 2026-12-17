@@ -217,7 +217,6 @@ impl EliminateIF for Eliminator {
         if !cfg!(feature = "clause_elimination") {
             return;
         }
-        // debug_assert!(self.enable);
         debug_assert_eq!(self.mode, EliminatorMode::Dormant);
         self.mode = EliminatorMode::Running;
         for w in &mut self[1..] {
