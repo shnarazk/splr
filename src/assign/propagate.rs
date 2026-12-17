@@ -488,7 +488,7 @@ impl PropagateIF for AssignStack {
                             let new_watch = !*lk;
                             cdb.detach_watch_cache(propagating, &mut source);
                             cdb.transform_by_updating_watch(cid, false_watch_pos, k, true);
-                            cdb[cid].search_from = (k as u16).checked_add(1).unwrap_or_default();
+                            cdb[cid].search_from = (k as u16).checked_add(1).unwrap_or(2);
                             debug_assert_ne!(self.assigned(new_watch), Some(true));
                             continue 'next_clause;
                         }
@@ -639,7 +639,7 @@ impl PropagateIF for AssignStack {
                             let new_watch = !*lk;
                             cdb.detach_watch_cache(propagating, &mut source);
                             cdb.transform_by_updating_watch(cid, false_watch_pos, k, true);
-                            cdb[cid].search_from = (k as u16).checked_add(1).unwrap_or_default();
+                            cdb[cid].search_from = (k as u16).checked_add(1).unwrap_or(2);
                             debug_assert!(
                                 self.assigned(!new_watch) == Some(true)
                                     || self.assigned(!new_watch).is_none()
