@@ -17,7 +17,7 @@
 //!  } = s;
 //!  let mut elim = Eliminator::instantiate(&state.config, &state.cnf);
 //!  elim.simplify(asg, cdb, state, false).expect("panic");
-//!  assert!(!state.config.enable_eliminator || 0 < asg.num_eliminated_vars);
+//!  assert!(0 < asg.num_eliminated_vars);
 //!```
 
 mod eliminate;
