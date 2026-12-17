@@ -1,8 +1,6 @@
 //! Conflict-Driven Clause Learning Search engine
 #[cfg(feature = "trail_saving")]
 use crate::assign::TrailSavingIF;
-#[cfg(feature = "clause_elimination")]
-use crate::state::Stat;
 use {
     super::{Certificate, Solver, SolverEvent, SolverResult, conflict::handle_conflict},
     crate::{
@@ -12,7 +10,7 @@ use {
         },
         cdb::{ClauseDB, ClauseDBIF, VivifyIF},
         processor::{EliminateIF, Eliminator},
-        state::{State, StateIF},
+        state::{Stat, State, StateIF},
         types::*,
     },
     std::cmp::Ordering,
@@ -85,7 +83,6 @@ impl SolveIF for Solver {
             debug_assert!(!asg.remains());
         }
 
-        #[cfg(feature = "clause_elimination")]
         {
             debug_assert_eq!(asg.decision_level(), asg.root_level());
             let mut elim = Eliminator::instantiate(&state.config, &state.cnf);
