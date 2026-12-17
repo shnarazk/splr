@@ -197,7 +197,9 @@ impl Instantiate for Eliminator {
         }
     }
     fn handle(&mut self, e: SolverEvent) {
-        if let SolverEvent::NewVar = e {
+        if cfg!(feature = "clause_elimination")
+            && let SolverEvent::NewVar = e
+        {
             let len = self.var_queue.heap.len();
             self.var.push(LitOccurs::default());
             self.var_queue.heap.push(len as u32);
@@ -209,9 +211,12 @@ impl Instantiate for Eliminator {
 
 impl EliminateIF for Eliminator {
     fn is_running(&self) -> bool {
-        self.mode == EliminatorMode::Running
+        cfg!(feature = "clause_elimination") && self.mode == EliminatorMode::Running
     }
     fn prepare(&mut self, asg: &mut impl AssignIF, cdb: &mut impl ClauseDBIF, force: bool) {
+        if !cfg!(feature = "clause_elimination") {
+            return;
+        }
         // debug_assert!(self.enable);
         debug_assert_eq!(self.mode, EliminatorMode::Dormant);
         self.mode = EliminatorMode::Running;
@@ -237,6 +242,9 @@ impl EliminateIF for Eliminator {
         debug_assert_eq!(self.mode, EliminatorMode::Running);
     }
     fn enqueue_var(&mut self, asg: &mut impl AssignIF, vi: VarId, upward: bool) {
+        if !cfg!(feature = "clause_elimination") {
+            return;
+        }
         if self.mode != EliminatorMode::Running {
             return;
         }
@@ -253,6 +261,9 @@ impl EliminateIF for Eliminator {
         state: &mut State,
         force_run: bool,
     ) -> MaybeInconsistent {
+        if !cfg!(feature = "clause_elimination") {
+            return Ok(());
+        }
         debug_assert_eq!(asg.decision_level(), 0);
 
         if !force_run && self.mode == EliminatorMode::Dormant {
@@ -277,6 +288,9 @@ impl EliminateIF for Eliminator {
         self.var_queue.heap[1..].iter()
     }
     fn stats(&self, vi: VarId) -> Option<(usize, usize)> {
+        if !cfg!(feature = "clause_elimination") {
+            return None;
+        }
         let w = &self[vi];
         (self.is_running() && !w.aborted).then_some((w.pos_occurs.len(), w.neg_occurs.len()))
     }
