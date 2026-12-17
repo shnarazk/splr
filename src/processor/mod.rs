@@ -106,6 +106,7 @@ pub struct Eliminator {
     pub num_subsumed: usize,
 }
 
+#[cfg(feature = "clause_elimination")]
 #[cfg(not(feature = "no_IO"))]
 #[cfg(test)]
 mod tests {
@@ -116,9 +117,6 @@ mod tests {
     #[test]
     fn check_elimination() {
         let mut config = Config::default();
-        if !config.enable_eliminator {
-            return;
-        }
         config.quiet_mode = true;
         let mut s = Solver::try_from(Path::new("cnfs/sample.cnf")).expect("failed to load");
         let Solver {

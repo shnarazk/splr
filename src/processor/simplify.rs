@@ -278,7 +278,7 @@ impl EliminateIF for Eliminator {
     }
     fn stats(&self, vi: VarId) -> Option<(usize, usize)> {
         let w = &self[vi];
-        (self.is_running() && !w.aborted).then(|| (w.pos_occurs.len(), w.neg_occurs.len()))
+        (self.is_running() && !w.aborted).then_some((w.pos_occurs.len(), w.neg_occurs.len()))
     }
     fn eliminated_lits(&mut self) -> &mut Vec<Lit> {
         &mut self.elim_lits

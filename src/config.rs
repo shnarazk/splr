@@ -54,7 +54,6 @@ pub struct Config {
     //
     //## eliminator
     //
-    pub enable_eliminator: bool,
     /// Max #lit for clause subsume
     pub elm_cls_lim: usize,
 
@@ -82,7 +81,6 @@ impl Default for Config {
             show_cdb_heatmap: false,
             show_journal: false,
             use_certification: false,
-            enable_eliminator: cfg!(feature = "clause_elimination"),
             elm_cls_lim: 64,
             elm_grw_lim: 0,
             elm_var_occ: 20000,
